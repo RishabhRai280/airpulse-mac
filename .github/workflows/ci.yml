@@ -1,0 +1,35 @@
+name: macOS CI & Release Build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Xcode / Swift toolchain
+        run: swiftc --version
+
+      - name: Run automated unit & mock router/DNS test suite
+        run: ./test.sh
+
+      - name: Build Universal macOS app bundle (arm64 + x86_64)
+        run: ./build.sh
+
+      - name: Package Universal .dmg installer
+        run: ./scripts/package_dmg.sh
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AirPulse-HomeWiFi-Universal-macOS
+          path: |
+            build/HomeWiFi.app
+            build/*.dmg
