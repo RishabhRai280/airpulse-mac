@@ -9,16 +9,27 @@ struct PingResult: Sendable {
 }
 
 enum GatewayProbe {
-    static func defaultGateway() async -> String? {
-        await runTextCommand("/sbin/route", args: ["-n", "get", "default"]).flatMap { output in
-            for line in output.components(separatedBy: .newlines) {
-                let trimmed = line.trimmingCharacters(in: .whitespaces)
-                if trimmed.hasPrefix("gateway:") {
-                    return trimmed.replacingOccurrences(of: "gateway:", with: "").trimmingCharacters(in: .whitespaces)
-                }
-            }
-            return nil
+    static func defaultRouteDetails() async -> (gateway: String?, interfaceName: String?) {
+        guard let output = await runTextCommand("/sbin/route", args: ["-n", "get", "default"]) else {
+            return (nil, nil)
         }
+        var gateway: String?
+        var interfaceName: String?
+        for line in output.components(separatedBy: .newlines) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("gateway:") {
+                let gw = trimmed.replacingOccurrences(of: "gateway:", with: "").trimmingCharacters(in: .whitespaces)
+                if !gw.isEmpty { gateway = gw }
+            } else if trimmed.hasPrefix("interface:") {
+                let iface = trimmed.replacingOccurrences(of: "interface:", with: "").trimmingCharacters(in: .whitespaces)
+                if !iface.isEmpty { interfaceName = iface }
+            }
+        }
+        return (gateway, interfaceName)
+    }
+
+    static func defaultGateway() async -> String? {
+        await defaultRouteDetails().gateway
     }
 
     static func isVPNActive() async -> Bool {

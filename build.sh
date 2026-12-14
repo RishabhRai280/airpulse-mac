@@ -27,6 +27,7 @@ SWIFT_FILES=(
   "$PROJECT_DIR/Sources/Core/MacVendorLookup.swift"
   "$PROJECT_DIR/Sources/MacNetwork/WiFiInspector.swift"
   "$PROJECT_DIR/Sources/MacNetwork/LocationPermissionManager.swift"
+  "$PROJECT_DIR/Sources/MacNetwork/NetworkChangeMonitor.swift"
   "$PROJECT_DIR/Sources/MacNetwork/NetworkTelemetryEngine.swift"
   "$PROJECT_DIR/Sources/MacNetwork/BonjourDiscovery.swift"
   "$PROJECT_DIR/Sources/MacNetwork/WiFiDoctor.swift"

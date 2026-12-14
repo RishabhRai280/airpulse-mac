@@ -1,7 +1,7 @@
 import Foundation
 import CoreWLAN
 
-struct MacWiFiStatus: Sendable {
+struct MacWiFiStatus: Sendable, Equatable {
     let interfaceName: String
     let ssid: String?
     let bssid: String?
@@ -14,8 +14,40 @@ struct MacWiFiStatus: Sendable {
     let phyMode: String
     let security: String
     let isConnected: Bool
+    let isPowerOn: Bool
+
+    init(
+        interfaceName: String,
+        ssid: String?,
+        bssid: String?,
+        band: String,
+        channel: Int,
+        channelWidthMHz: Int,
+        rssi: Int,
+        noise: Int,
+        transmitRateMbps: Double,
+        phyMode: String,
+        security: String,
+        isConnected: Bool,
+        isPowerOn: Bool = true
+    ) {
+        self.interfaceName = interfaceName
+        self.ssid = ssid
+        self.bssid = bssid
+        self.band = band
+        self.channel = channel
+        self.channelWidthMHz = channelWidthMHz
+        self.rssi = rssi
+        self.noise = noise
+        self.transmitRateMbps = transmitRateMbps
+        self.phyMode = phyMode
+        self.security = security
+        self.isConnected = isConnected
+        self.isPowerOn = isPowerOn
+    }
 
     var signalQualityLabel: String {
+        if !isPowerOn { return "Wi-Fi Off" }
         if !isConnected { return "Disconnected" }
         switch rssi {
         case -55...0: return "Excellent"
@@ -44,7 +76,7 @@ enum WiFiInspector {
                 interfaceName: "en0",
                 ssid: nil,
                 bssid: nil,
-                band: "Unknown",
+                band: "Off",
                 channel: 0,
                 channelWidthMHz: 0,
                 rssi: 0,
@@ -52,33 +84,57 @@ enum WiFiInspector {
                 transmitRateMbps: 0,
                 phyMode: "None",
                 security: "None",
-                isConnected: false
+                isConnected: false,
+                isPowerOn: false
             )
         }
 
-        let ch = iface.wlanChannel()
-        let connected = (ch != nil && iface.rssiValue() != 0)
+        let powerOn = iface.powerOn()
+        let ch = powerOn ? iface.wlanChannel() : nil
+        let rssi = powerOn ? iface.rssiValue() : 0
+        let connected = (powerOn && ch != nil && rssi != 0)
+        let ifaceName = iface.interfaceName ?? "en0"
+
+        guard connected else {
+            return MacWiFiStatus(
+                interfaceName: ifaceName,
+                ssid: nil,
+                bssid: nil,
+                band: powerOn ? "Not Connected" : "Off",
+                channel: 0,
+                channelWidthMHz: 0,
+                rssi: 0,
+                noise: 0,
+                transmitRateMbps: 0,
+                phyMode: "None",
+                security: "None",
+                isConnected: false,
+                isPowerOn: powerOn
+            )
+        }
+
         let band = bandLabel(ch?.channelBand)
         let width = widthMHz(ch?.channelWidth)
 
         return MacWiFiStatus(
-            interfaceName: iface.interfaceName ?? "en0",
+            interfaceName: ifaceName,
             ssid: iface.ssid(),
             bssid: iface.bssid(),
             band: band,
             channel: ch?.channelNumber ?? 0,
             channelWidthMHz: width,
-            rssi: iface.rssiValue(),
+            rssi: rssi,
             noise: iface.noiseMeasurement(),
             transmitRateMbps: iface.transmitRate(),
             phyMode: phyLabel(iface.activePHYMode()),
             security: securityLabel(iface.security()),
-            isConnected: connected
+            isConnected: true,
+            isPowerOn: powerOn
         )
     }
 
     static func scanNeighbors() -> [NeighborNetwork] {
-        guard let iface = CWWiFiClient.shared().interface() else { return [] }
+        guard let iface = CWWiFiClient.shared().interface(), iface.powerOn() else { return [] }
 
         var networks: Set<CWNetwork> = []
         if let scanned = try? iface.scanForNetworks(withName: nil), !scanned.isEmpty {

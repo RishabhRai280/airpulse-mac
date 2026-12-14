@@ -59,13 +59,22 @@ struct HomeWiFiApp: App {
     }
 
     private var menuBarTitle: String {
-        guard appState.macWiFi.isConnected else { return "Offline" }
-        let band = appState.macWiFi.band == "Unknown" ? "Wi-Fi" : appState.macWiFi.band
-        if appState.currentRxBytesPerSec >= 10_240 {
-            let rx = NetworkTelemetryReader.formatCompactMenuRate(appState.currentRxBytesPerSec)
-            return "\(band) · ↓\(rx)"
+        if appState.macWiFi.isConnected {
+            let band = appState.macWiFi.band == "Unknown" ? "Wi-Fi" : appState.macWiFi.band
+            if appState.currentRxBytesPerSec >= 10_240 {
+                let rx = NetworkTelemetryReader.formatCompactMenuRate(appState.currentRxBytesPerSec)
+                return "\(band) · ↓\(rx)"
+            }
+            return band
         }
-        return band
+        if appState.isNetworkReachable && appState.gatewayIP != nil {
+            if appState.currentRxBytesPerSec >= 10_240 {
+                let rx = NetworkTelemetryReader.formatCompactMenuRate(appState.currentRxBytesPerSec)
+                return "LAN · ↓\(rx)"
+            }
+            return "LAN"
+        }
+        return appState.macWiFi.isPowerOn ? "Offline" : "Wi-Fi Off"
     }
 }
 
@@ -298,9 +307,17 @@ struct MainDashboardView: View {
                     .foregroundStyle(phaseColor)
                     .symbolEffect(.pulse, options: .repeating, isActive: appState.connectionPhase == .connecting)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(appState.isDemoMode ? "Demo Showcase Mode" : appState.connectionPhase.sidebarLabel)
+                    Text(appState.isDemoMode
+                         ? "Demo Showcase Mode"
+                         : (!appState.isNetworkReachable && !appState.macWiFi.isConnected
+                            ? (appState.macWiFi.isPowerOn ? "Disconnected" : "Wi-Fi Turned Off")
+                            : appState.connectionPhase.sidebarLabel))
                         .font(.caption.weight(.semibold))
-                    Text(appState.isDemoMode ? "Synthetic Data" : (appState.isLoggedIn ? appState.savedHost : (appState.detectedRouterKind.rawValue)))
+                    Text(appState.isDemoMode
+                         ? "Synthetic Data"
+                         : (!appState.isNetworkReachable && !appState.macWiFi.isConnected
+                            ? "Offline"
+                            : (appState.isLoggedIn ? appState.savedHost : appState.detectedRouterKind.rawValue)))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -358,8 +375,12 @@ struct MenuBarQuickView: View {
                     Text("Live Ping: Router \(gwStr) · Internet \(netStr)")
                         .monospacedDigit()
                 }
+            } else if appState.isNetworkReachable && appState.gatewayIP != nil {
+                Text("Connected via Wired / USB LAN (\(appState.gatewayIP ?? ""))")
+                Text("Live Traffic: ↓ \(NetworkTelemetryReader.formatBytesPerSec(appState.currentRxBytesPerSec)) · ↑ \(NetworkTelemetryReader.formatBytesPerSec(appState.currentTxBytesPerSec))")
+                    .monospacedDigit()
             } else {
-                Text("Wi-Fi Disconnected")
+                Text(appState.macWiFi.isPowerOn ? "Wi-Fi Disconnected" : "Wi-Fi Turned Off")
             }
 
             if let latest = appState.speedHistory.first {
@@ -386,7 +407,7 @@ struct MenuBarQuickView: View {
             Button(appState.isRunningSpeedTest ? "Running Speed Test..." : "Run Quick Speed Test (8s)") {
                 Task { await appState.runSpeedTest(quickMode: true) }
             }
-            .disabled(appState.isRunningSpeedTest)
+            .disabled(appState.isRunningSpeedTest || (!appState.isDemoMode && !appState.isNetworkReachable && !appState.macWiFi.isConnected))
 
             Divider()
 

@@ -113,8 +113,15 @@ struct NeighborsView: View {
                             Label(appState.isScanningNeighbors ? "Scanning..." : "Rescan", systemImage: "dot.radiowaves.left.and.right")
                                 .symbolEffect(.pulse, isActive: appState.isScanningNeighbors)
                         }
-                        .disabled(appState.isScanningNeighbors)
+                        .disabled(appState.isScanningNeighbors || (!appState.isDemoMode && !appState.macWiFi.isPowerOn))
                     }
+                }
+
+                if !appState.isDemoMode && !appState.macWiFi.isPowerOn {
+                    BannerCard(
+                        text: "Mac Wi-Fi radio is turned off. Turn Wi-Fi on to scan nearby 2.4 GHz and 5 GHz channels.",
+                        style: .warning
+                    )
                 }
 
                 if width < 540 {

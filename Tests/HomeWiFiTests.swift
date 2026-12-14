@@ -67,8 +67,10 @@ private final class MockNokiaRouter: @unchecked Sendable {
     var stallAllEndpoints = false
     var savedChannel5G = "44"
     var savedBandwidth5G = "2"
+    var savedIsolation5G = "0"
     var lastSubmittedWPAKey: String?
     var lastSubmittedChannel5G: String?
+    var lastSubmittedIsolation5G: String?
     var requestLog: [String] = []
 
     private var currentSessionSID = "MOCKSID123"
@@ -276,6 +278,7 @@ private final class MockNokiaRouter: @unchecked Sendable {
             stateLock.lock()
             let ch5 = savedChannel5G
             let bw5 = savedBandwidth5G
+            let iso5 = savedIsolation5G
             stateLock.unlock()
             let bwLabel = bw5 == "0" ? "20MHz" : (bw5 == "1" ? "40MHz" : "80MHz")
             let encPSK = encryptForRouterClient(mockPSK5GPlain)
@@ -289,7 +292,7 @@ private final class MockNokiaRouter: @unchecked Sendable {
                     Enable: 1, SSID: 'MockHome_5G', SSIDAdvertisementEnabled: 1,
                     Standard: 'a,n,ac', AutoChannelEnable: 0, Channel: \(ch5), ChannelsInUse: \(ch5),
                     X_CT_COM_ChannelWidth: '\(bw5)', X_ASB_COM_OperatingChannelBandwidth: '\(bwLabel)',
-                    X_CT_COM_Powerlevel: '100', WMMEnable: 1, IsolationEnable: 0, WPSEnable: 0,
+                    X_CT_COM_Powerlevel: '100', WMMEnable: 1, IsolationEnable: \(iso5), WPSEnable: 0,
                     MaxAssociations: 32, TotalMaxUser: 32, BeaconType: '11i', WPAEncryptionModes: 'AESEncryption',
                     psks: {1: {PreSharedKey: '\(encPSK)'}},
                 }
@@ -334,11 +337,15 @@ private final class MockNokiaRouter: @unchecked Sendable {
             stateLock.lock()
             lastSubmittedWPAKey = params["wpaKey"]
             lastSubmittedChannel5G = params["wl_channel"]
+            lastSubmittedIsolation5G = params["wl_isolation"]
             if let ch = params["wl_channel"], ch != "Auto" {
                 savedChannel5G = ch
             }
             if let bw = params["wl_bandwidth"] {
                 savedBandwidth5G = bw
+            }
+            if let iso = params["wl_isolation"] {
+                savedIsolation5G = iso
             }
             stateLock.unlock()
             sendHTTP(fd: fd, status: 200, statusText: "OK", headers: [:], body: "success")
@@ -886,21 +893,27 @@ struct HomeWiFiTestSuite {
             try assertTrue(recentLogs.contains(where: { $0.category == "RouterAuth" && $0.level == .fallback }), "Re-auth fallback logged")
         }
 
-        await runTest("8. Safe Wi-Fi settings update preserves AES-decrypted PSK & saves pre-change snapshot") {
+        await runTest("8. Safe Wi-Fi settings update preserves AES-decrypted PSK, toggles AP isolation & saves snapshot") {
             let server = try MockNokiaRouter()
             defer { server.stop() }
+            server.savedIsolation5G = "1"
 
             let client = RouterClient(endpointTimeout: 2, staInfoTimeout: 2, applyVerifyDelayNs: 20_000_000)
             try await client.login(credentials: RouterCredentials(routerHost: server.hostString, username: "MockAdmin", password: "MockPass#2026"))
 
             let bundle = try await client.fetchDashboard(nicknames: [:])
             var draft = WiFiBandDraft(from: try assertNotNil(bundle.band5))
+            try assertEqual(draft.isolationEnabled, true, "Parsed router AP isolation enabled")
             draft.channel = "149"
             draft.bandwidthCode = "1"
+            draft.isolationEnabled = false
 
-            let result = try await client.applyWiFiSettings(draft: draft, reason: "Unit test channel move")
+            let result = try await client.applyWiFiSettings(draft: draft, reason: "Unit test channel move & disable AP isolation")
             try assertEqual(result.before.channel, "44", "Pre-change snapshot captured channel 44")
+            try assertEqual(result.before.isolationEnabled, true, "Pre-change snapshot captured isolation=true")
             try assertEqual(result.after.currentChannelInUse, "149", "Post-verify confirmed channel 149")
+            try assertEqual(result.after.isolationEnabled, false, "Post-verify confirmed AP isolation disabled")
+            try assertEqual(server.lastSubmittedIsolation5G, "0", "Router received wl_isolation=0")
             try assertEqual(server.lastSubmittedWPAKey, "MockSuperSecretWiFiKey5G", "Router received intact decrypted PSK")
         }
 
@@ -1029,10 +1042,34 @@ struct HomeWiFiTestSuite {
                 latestSpeed: slowSpeed,
                 neighbors: crowdedNeighbors,
                 dnsBenchmarks: [],
-                isVPNActive: false
+                isVPNActive: false,
+                routerBundle: nil,
+                devices: [],
+                gatewayIP: "192.168.1.1",
+                hasScannedLAN: true
             )
             try assertTrue(report.recommendations.contains(where: { $0.id == "channel-crowded" }), "Detects crowded channel")
             try assertTrue(report.recommendations.contains(where: { $0.id == "bufferbloat" }), "Detects low RPM bufferbloat")
+            try assertTrue(report.recommendations.contains(where: { $0.id == "possible-ap-isolation" }), "Detects zero-peer LAN isolation")
+
+            let isolatedBand = WiFiBandSettings(
+                band: .band5GHz, wlID: 5, enabled: true, ssid: "Home-5G", ssidBroadcast: true,
+                standard: "a,n,ac", autoChannel: false, channel: "36", currentChannelInUse: "36",
+                bandwidthCode: "2", bandwidthDisplay: "80 MHz", transmitPower: "100",
+                wmmEnabled: true, isolationEnabled: true, wpsEnabled: false,
+                maxUsers: 32, totalMaxUsers: 32, beaconType: "11i", wpaEncryptionModes: "AESEncryption"
+            )
+            let isoBundle = DashboardBundle(
+                deviceInfo: .fallback, wanStatus: .fallback, band24: nil, band5: isolatedBand,
+                devices: [], endpointHealth: [], warnings: [], fetchedAt: t1
+            )
+            let routerReport = WiFiDoctor.analyze(
+                macWiFi: wifi,
+                gatewayPing: PingResult(target: "192.168.1.1", avgMs: 4.0, jitterMs: 1.0, packetLossPercent: 0, reachable: true),
+                internetPing: PingResult(target: "1.1.1.1", avgMs: 14.0, jitterMs: 2.0, packetLossPercent: 0, reachable: true),
+                latestSpeed: nil, neighbors: [], dnsBenchmarks: [], isVPNActive: false, routerBundle: isoBundle
+            )
+            try assertTrue(routerReport.recommendations.contains(where: { $0.id == "ap-isolation" }), "Detects router AP isolation flag")
         }
 
         await runTest("14. DNSBenchmark wire query, .mobileconfig XML & RouterDetector") {
@@ -1059,6 +1096,37 @@ struct HomeWiFiTestSuite {
             try assertTrue(demo.heartbeatHistory.count == 24, "Demo includes ping heartbeat timeline")
             try assertTrue(demo.dnsBenchmarks.count == 5, "Demo includes DNS benchmark comparisons")
             try assertTrue(demo.routerBundle.wanStatus.externalIPv4 == "198.51.100.42", "Uses RFC 5737 documentation IP")
+        }
+
+        await runTest("16. AppState clears stale live telemetry when Wi-Fi / network goes offline") {
+            let state = AppState()
+            let demo = DemoDataFactory.build()
+            state.macWiFi = MacWiFiStatus(
+                interfaceName: "en0", ssid: nil, bssid: nil, band: "Off", channel: 0,
+                channelWidthMHz: 0, rssi: 0, noise: 0, transmitRateMbps: 0,
+                phyMode: "None", security: "None", isConnected: false, isPowerOn: false
+            )
+            state.gatewayPing = demo.gatewayPing
+            state.internetPing = demo.internetPing
+            state.neighbors = demo.neighbors
+            state.discoveredLANDevices = demo.routerBundle.devices
+            state.routerBundle = demo.routerBundle
+            state.currentRxBytesPerSec = 5_000_000
+            state.throughputHistory = demo.throughputHistory
+            state.heartbeatHistory = demo.heartbeatHistory
+            state.isLoggedIn = true
+            state.connectionPhase = .synced
+
+            await state.clearLiveNetworkTelemetry(clearRouterSession: true)
+
+            try assertTrue(state.gatewayPing == nil, "Cleared stale gateway ping")
+            try assertTrue(state.internetPing == nil, "Cleared stale internet ping")
+            try assertTrue(state.neighbors.isEmpty, "Cleared stale neighbors")
+            try assertTrue(state.effectiveDevices.isEmpty, "Cleared stale LAN and router devices")
+            try assertTrue(state.routerBundle == nil, "Cleared stale router bundle")
+            try assertEqual(state.currentRxBytesPerSec, 0, "Zeroed live Rx rate")
+            try assertEqual(state.connectionPhase, .disconnected, "Reset connection phase")
+            try assertTrue(state.doctorReport?.recommendations.contains(where: { $0.id == "wifi-power-off" }) == true, "Wi-Fi Doctor reflects Wi-Fi radio off")
         }
 
         print("\nSummary: \(passed) passed, \(failed) failed")

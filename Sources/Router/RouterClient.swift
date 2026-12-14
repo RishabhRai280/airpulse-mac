@@ -388,7 +388,7 @@ actor RouterClient {
         pairs.append(("wl_en", draft.enabled ? "1" : "0"))
         pairs.append(("wl_broad", parsed.settings.ssidBroadcast ? "1" : "0"))
         pairs.append(("port_mode", "2"))
-        pairs.append(("wl_isolation", parsed.settings.isolationEnabled ? "1" : "0"))
+        pairs.append(("wl_isolation", draft.isolationEnabled ? "1" : "0"))
         pairs.append(("isReboot", "0"))
         pairs.append(("max_user", String(parsed.settings.maxUsers)))
 

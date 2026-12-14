@@ -117,7 +117,8 @@ struct WiFiBandSettings: Sendable, Equatable {
             ssidBroadcast: ssidBroadcast,
             encryptionMode: beaconType,
             wpaVersion: beaconType,
-            wpaCipher: wpaEncryptionModes
+            wpaCipher: wpaEncryptionModes,
+            isolationEnabled: isolationEnabled
         )
     }
 }
@@ -129,6 +130,7 @@ struct WiFiBandDraft: Sendable, Equatable {
     var bandwidthCode: String
     var transmitPower: String
     var wmmEnabled: Bool
+    var isolationEnabled: Bool
     var securityProfile: SafeSecurityProfile
 
     init(from settings: WiFiBandSettings) {
@@ -138,6 +140,7 @@ struct WiFiBandDraft: Sendable, Equatable {
         self.bandwidthCode = settings.bandwidthCode
         self.transmitPower = ["100", "75", "50", "25"].contains(settings.transmitPower) ? settings.transmitPower : "100"
         self.wmmEnabled = settings.wmmEnabled
+        self.isolationEnabled = settings.isolationEnabled
         self.securityProfile = settings.securityProfile
     }
 
@@ -148,6 +151,7 @@ struct WiFiBandDraft: Sendable, Equatable {
         self.bandwidthCode = snapshot.bandwidthCode
         self.transmitPower = ["100", "75", "50", "25"].contains(snapshot.transmitPower) ? snapshot.transmitPower : "100"
         self.wmmEnabled = snapshot.wmmEnabled
+        self.isolationEnabled = snapshot.isolationEnabled ?? false
         self.securityProfile = (snapshot.wpaVersion == "11i" && snapshot.wpaCipher == "AESEncryption")
             ? .wpa2AES
             : .wpaMixed
