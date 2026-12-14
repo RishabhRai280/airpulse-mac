@@ -10,7 +10,10 @@ final class HomeWiFiAppDelegate: NSObject, NSApplicationDelegate {
             NSApp.activate(ignoringOtherApps: true)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            NotificationCenter.default.post(name: Self.reopenNotification, object: nil)
+            let hasVisibleMainWindow = NSApp.windows.contains { $0.canBecomeKey && $0.isVisible }
+            if !hasVisibleMainWindow {
+                NotificationCenter.default.post(name: Self.reopenNotification, object: nil)
+            }
         }
     }
 
@@ -28,7 +31,7 @@ struct HomeWiFiApp: App {
     @StateObject private var appState = AppState()
 
     var body: some Scene {
-        WindowGroup("Home Wi-Fi Dashboard", id: "main") {
+        Window("Home Wi-Fi Dashboard", id: "main") {
             MainDashboardView(appState: appState)
                 .frame(minWidth: 580, minHeight: 480)
                 .task {
@@ -440,7 +443,11 @@ private struct MenuBarStatusLabel: View {
             Image(systemName: isConnected ? "wifi" : "wifi.slash")
         }
         .onReceive(NotificationCenter.default.publisher(for: HomeWiFiAppDelegate.reopenNotification)) { _ in
-            openWindow(id: "main")
+            if let existing = NSApp.windows.first(where: { $0.canBecomeKey && ($0.identifier?.rawValue.contains("main") ?? false) }) {
+                existing.makeKeyAndOrderFront(nil)
+            } else {
+                openWindow(id: "main")
+            }
             NSApp.activate(ignoringOtherApps: true)
         }
     }
