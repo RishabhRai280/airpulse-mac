@@ -129,20 +129,28 @@ struct DevicesView: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 280)
                 } else if allDevices.isEmpty {
+                    let isOffline = !appState.isDemoMode && !appState.isNetworkReachable && !appState.macWiFi.isConnected
                     ContentUnavailableView {
-                        Label("No Devices Detected Yet", systemImage: "laptopcomputer.and.iphone")
+                        Label(
+                            isOffline ? (appState.macWiFi.isPowerOn ? "Network Disconnected" : "Wi-Fi Is Turned Off") : "No Devices Detected Yet",
+                            systemImage: isOffline ? "wifi.slash" : "laptopcomputer.and.iphone"
+                        )
                     } description: {
-                        Text("Scan your current Wi-Fi subnet to discover active devices on any router or hotspot.")
+                        Text(isOffline
+                             ? "Connect to Wi-Fi or Ethernet to scan active devices on your local network."
+                             : "Scan your current Wi-Fi subnet to discover active devices on any router or hotspot.")
                     } actions: {
-                        Button("Scan Wi-Fi Network") {
-                            Task { await appState.scanLocalLAN() }
-                        }
-                        .buttonStyle(.borderedProminent)
-                        if !appState.isLoggedIn {
-                            Button("Connect Nokia Router") {
-                                appState.showLoginSheet = true
+                        if !isOffline {
+                            Button("Scan Wi-Fi Network") {
+                                Task { await appState.scanLocalLAN() }
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.borderedProminent)
+                            if !appState.isLoggedIn {
+                                Button("Connect Nokia Router") {
+                                    appState.showLoginSheet = true
+                                }
+                                .buttonStyle(.bordered)
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 280)

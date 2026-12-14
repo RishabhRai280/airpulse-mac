@@ -200,7 +200,7 @@ AirPulse compiles without needing a heavyweight Xcode `.xcodeproj` using Apple's
 
 ```mermaid
 flowchart LR
-    SRC["31 Swift Source Files"] --> ARM["swiftc -O -target arm64-apple-macosx14.0"]
+    SRC["32 Swift Source Files"] --> ARM["swiftc -O -target arm64-apple-macosx14.0"]
     SRC --> X86["swiftc -O -target x86_64-apple-macosx14.0"]
     ARM --> LIPO["/usr/bin/lipo -create -> Fat Binary (arm64 + x86_64)"]
     X86 --> LIPO
@@ -212,7 +212,7 @@ flowchart LR
 
 ### Automated Test Harness (`./test.sh`)
 
-`Tests/HomeWiFiTests.swift` runs **15 isolated tests** under an ephemeral `HOMEWIFI_DATA_DIR` temporary directory without touching user data or modifying any live router:
+`Tests/HomeWiFiTests.swift` runs **16 isolated tests** under an ephemeral `HOMEWIFI_DATA_DIR` temporary directory without touching user data or modifying any live router:
 
 - **Unit Tests:** `NokiaParser` JS/redirect-stub parsing, `NokiaCrypto` RSA + AES-128-CBC round-trips, `MacVendorLookup` OUI/private-MAC/category disambiguation, `LocalDatabase` snapshot PSK scrubbing, `NokiaSecurityParser` redaction, `LocalLANScanner` MAC zero-padding & ARP multicast filtering, `NetworkTelemetryReader` rate calculations/formatting, `WiFiDoctor` root-cause scoring, `DNSBenchmarkRunner` wire query packet builder & `.mobileconfig` XML generation, `RouterDetector` HTTP classification, and `DemoDataFactory` synthetic showcase state validation.
 - **Local Socket Integration Tests:** Two built-in POSIX-socket mock servers on `127.0.0.1` (`MockNokiaRouter` and `MockDNSServer`) verify full `HTTP 299` login, `sta_info.cgi` circuit-breaker + manual override, automatic session-expiry re-auth, PSK-preserving Wi-Fi updates, wrong-password handling, and NextDNS / AdGuard Home query & blocking APIs.

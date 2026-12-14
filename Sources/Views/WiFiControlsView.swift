@@ -245,6 +245,13 @@ struct WiFiControlsView: View {
 
                 Toggle("WMM (Wi-Fi Multimedia QoS)", isOn: bindingDraft.wmmEnabled)
 
+                Toggle("AP / Client Isolation (Blocks TV Casting & Device-to-Device LAN)", isOn: bindingDraft.isolationEnabled)
+                if bindingDraft.isolationEnabled.wrappedValue {
+                    Text("When ON, Wi-Fi devices cannot reach smart TVs, AirPlay speakers, or printers on the same network. Turn OFF for home TV casting.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+
                 Picker("Security Mode (Safe Modes Only)", selection: bindingDraft.securityProfile) {
                     ForEach(SafeSecurityProfile.allCases) { mode in
                         Text(mode.rawValue).tag(mode)

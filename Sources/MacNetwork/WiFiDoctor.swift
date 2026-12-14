@@ -31,13 +31,28 @@ enum WiFiDoctor {
         latestSpeed: SpeedTestRecord?,
         neighbors: [NeighborNetwork],
         dnsBenchmarks: [DNSBenchmarkResult],
-        isVPNActive: Bool
+        isVPNActive: Bool,
+        routerBundle: DashboardBundle? = nil,
+        devices: [MergedNetworkDevice] = [],
+        gatewayIP: String? = nil,
+        hasScannedLAN: Bool = false
     ) -> WiFiDoctorReport {
         var recs: [DoctorRecommendation] = []
         var score = 100
 
         // 1. Wi-Fi Signal & SNR
-        if !macWiFi.isConnected {
+        if !macWiFi.isPowerOn {
+            score -= 45
+            recs.append(DoctorRecommendation(
+                id: "wifi-power-off",
+                severity: .critical,
+                title: "Mac Wi-Fi Radio Is Turned Off",
+                detail: "Wi-Fi is currently turned off on \(macWiFi.interfaceName).",
+                actionHint: gatewayPing?.reachable == true
+                    ? "Running on wired/USB gateway (\(gatewayIP ?? "active link")). Turn Wi-Fi on for wireless diagnostics."
+                    : "Turn Wi-Fi on in Control Center or System Settings to connect."
+            ))
+        } else if !macWiFi.isConnected {
             score -= 45
             recs.append(DoctorRecommendation(
                 id: "wifi-disconnected",
@@ -162,7 +177,45 @@ enum WiFiDoctor {
             ))
         }
 
-        // 7. DNS Benchmark Guidance
+        // 7. AP / Client Isolation (TV Casting, AirPlay & LAN Device Reachability)
+        if let bundle = routerBundle {
+            let isolatedBands = [bundle.band5, bundle.band24].compactMap { $0 }.filter { $0.enabled && $0.isolationEnabled }
+            if !isolatedBands.isEmpty {
+                let bandNames = isolatedBands.map { $0.band.rawValue }.joined(separator: " & ")
+                score -= 14
+                recs.append(DoctorRecommendation(
+                    id: "ap-isolation",
+                    severity: .warning,
+                    title: "AP / Client Isolation Enabled (\(bandNames))",
+                    detail: "Your router blocks Wi-Fi devices from communicating directly. Smart TVs, AirPlay speakers, Chromecast, and wireless printers cannot be reached.",
+                    actionHint: "Turn OFF 'AP / Client Isolation' in Wi-Fi Controls so your Mac can connect to your TV and LAN devices."
+                ))
+            }
+        } else if macWiFi.isConnected,
+                  let gw = gatewayPing,
+                  gw.reachable,
+                  hasScannedLAN {
+            let peerDevices = devices.filter { dev in
+                guard dev.isActive else { return false }
+                if let gatewayIP, dev.ipAddress == gatewayIP { return false }
+                if dev.band == "Router" || dev.band == macWiFi.band || dev.band == "This Mac" || dev.nickname == "This Mac" {
+                    return false
+                }
+                return true
+            }
+            if peerDevices.isEmpty {
+                score -= 8
+                recs.append(DoctorRecommendation(
+                    id: "possible-ap-isolation",
+                    severity: .warning,
+                    title: "No Local Wi-Fi Peers Reachable (Possible AP Isolation)",
+                    detail: "Your Mac reaches your router (\(String(format: "%.1f", gw.avgMs)) ms), but zero other devices answered ARP/mDNS—typical when router AP / Client Isolation blocks TV casting & AirPlay.",
+                    actionHint: "Log in to your router and turn OFF AP / Client Isolation (or ensure your Mac & TV are on the same main SSID, not a Guest Wi-Fi)."
+                ))
+            }
+        }
+
+        // 8. DNS Benchmark Guidance
         if let current = dnsBenchmarks.first(where: { $0.isCurrentSystem }),
            let fastest = dnsBenchmarks.filter({ $0.reachable }).min(by: { $0.latencyMs < $1.latencyMs }),
            current.reachable,

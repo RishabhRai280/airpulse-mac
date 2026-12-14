@@ -217,7 +217,9 @@ struct OverviewView: View {
                     .padding(.top, 4)
                 }
             } else {
-                Text("Mac Wi-Fi is currently disconnected.")
+                Text(appState.macWiFi.isPowerOn
+                     ? "Mac Wi-Fi is currently disconnected."
+                     : "Wi-Fi is turned off on this Mac.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 12)
@@ -338,12 +340,12 @@ struct OverviewView: View {
                     Label(appState.isRunningSpeedTest ? "Testing..." : "Run Speed Test", systemImage: "play.fill")
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(appState.isRunningSpeedTest)
+                .disabled(appState.isRunningSpeedTest || (!appState.isDemoMode && !appState.isNetworkReachable && !appState.macWiFi.isConnected))
 
                 Button("Quick Test (8s)") {
                     Task { await appState.runSpeedTest(quickMode: true) }
                 }
-                .disabled(appState.isRunningSpeedTest)
+                .disabled(appState.isRunningSpeedTest || (!appState.isDemoMode && !appState.isNetworkReachable && !appState.macWiFi.isConnected))
 
                 if appState.isRunningSpeedTest {
                     ProgressView().controlSize(.small)
@@ -471,6 +473,8 @@ struct OverviewView: View {
                         text: appState.isRefreshing ? "Syncing..." : "Sync Issue",
                         color: .orange
                     )
+                } else if !appState.isNetworkReachable && !appState.macWiFi.isConnected {
+                    StatusPill(text: "Offline", color: .secondary)
                 } else {
                     StatusPill(text: "Universal LAN", color: .blue)
                 }
@@ -535,6 +539,14 @@ struct OverviewView: View {
                             appState.selectedTab = .history
                         }
                     }
+                }
+            } else if !appState.isNetworkReachable && !appState.macWiFi.isConnected {
+                VStack(alignment: .leading, spacing: 8) {
+                    miniStatRow(label: "Status", value: appState.macWiFi.isPowerOn ? "Disconnected" : "Wi-Fi Turned Off")
+                    miniStatRow(label: "Gateway", value: "Unavailable (Offline)")
+                    miniStatRow(label: "Live Traffic", value: "↓ 0 B/s · ↑ 0 B/s")
+                    miniStatRow(label: "LAN Hosts", value: "Cleared while offline")
+                    miniStatRow(label: "DNS Shield", value: appState.dnsCredentials?.provider.rawValue ?? "Not configured")
                 }
             } else {
                 VStack(alignment: .leading, spacing: 8) {
@@ -706,6 +718,9 @@ struct OverviewView: View {
     }
 
     private var pathDiagnosis: (label: String, color: Color, explanation: String) {
+        if !appState.isDemoMode && !appState.isNetworkReachable && !appState.macWiFi.isConnected {
+            return ("Offline", .secondary, "No active Wi-Fi or LAN connection. Connect to Wi-Fi to resume live latency monitoring.")
+        }
         guard let gw = appState.gatewayPing, let net = appState.internetPing else {
             return ("Measuring", .secondary, "Measuring response times to your router and the internet.")
         }

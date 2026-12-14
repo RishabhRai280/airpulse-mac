@@ -70,6 +70,43 @@ struct WiFiConfigSnapshot: Codable, Identifiable, Sendable, Equatable {
     let encryptionMode: String // Raw router encryption identifier (never passphrase)
     let wpaVersion: String
     let wpaCipher: String
+    let isolationEnabled: Bool?
+
+    init(
+        id: UUID,
+        timestamp: Date,
+        reason: String,
+        band: WiFiBand,
+        enabled: Bool,
+        standard: String,
+        channel: String,
+        bandwidthCode: String,
+        transmitPower: String,
+        wmmEnabled: Bool,
+        ssid: String,
+        ssidBroadcast: Bool,
+        encryptionMode: String,
+        wpaVersion: String,
+        wpaCipher: String,
+        isolationEnabled: Bool? = nil
+    ) {
+        self.id = id
+        self.timestamp = timestamp
+        self.reason = reason
+        self.band = band
+        self.enabled = enabled
+        self.standard = standard
+        self.channel = channel
+        self.bandwidthCode = bandwidthCode
+        self.transmitPower = transmitPower
+        self.wmmEnabled = wmmEnabled
+        self.ssid = ssid
+        self.ssidBroadcast = ssidBroadcast
+        self.encryptionMode = encryptionMode
+        self.wpaVersion = wpaVersion
+        self.wpaCipher = wpaCipher
+        self.isolationEnabled = isolationEnabled
+    }
 
     var bandwidthDisplay: String {
         switch bandwidthCode {

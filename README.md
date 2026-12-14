@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/macOS-14.0%2B%20Sonoma-111111?style=flat-square&logo=apple" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/Swift-5-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 5" />
   <img src="https://img.shields.io/badge/Arch-Universal%20arm64%20%2B%20x86__64-0A84FF?style=flat-square" alt="Universal Binary" />
-  <img src="https://img.shields.io/badge/Tests-15%20Passing-34C759?style=flat-square" alt="15 Passing Tests" />
+  <img src="https://img.shields.io/badge/Tests-16%20Passing-34C759?style=flat-square" alt="16 Passing Tests" />
   <img src="https://img.shields.io/badge/Secrets-Keychain%20Only-5856D6?style=flat-square" alt="Keychain Only" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT License" />
 </p>
@@ -113,11 +113,11 @@ open /Applications/HomeWiFi.app
 
 - `Resources/` — `Info.plist` (Keychain, Location, Local Network privacy descriptions, local-only ATS), `AppIcon.icns`, and `logo.png`.
 - `Sources/Core/` — `KeychainStore.swift`, `LocalDatabase.swift`, `DiagnosticsLogger.swift`, `MacVendorLookup.swift`.
-- `Sources/MacNetwork/` — `WiFiInspector.swift`, `LocationPermissionManager.swift`, `NetworkTelemetryEngine.swift`, `BonjourDiscovery.swift`, `WiFiDoctor.swift`, `SpeedTestRunner.swift`, `GatewayProbe.swift`, `LocalLANScanner.swift`.
+- `Sources/MacNetwork/` — `WiFiInspector.swift`, `LocationPermissionManager.swift`, `NetworkChangeMonitor.swift`, `NetworkTelemetryEngine.swift`, `BonjourDiscovery.swift`, `WiFiDoctor.swift`, `SpeedTestRunner.swift`, `GatewayProbe.swift`, `LocalLANScanner.swift`.
 - `Sources/Router/` — `RouterProvider.swift`, `RouterClient.swift`, `NokiaCrypto.swift`, `NokiaParser.swift`, `RouterModels.swift`, `RouterSecurityAudit.swift`.
 - `Sources/Security/` — `DNSProtectionClient.swift`, `DNSBenchmark.swift`.
 - `Sources/App/` & `Sources/Views/` — `HomeWiFiApp.swift`, `AppState.swift`, `DemoDataFactory.swift`, `DesignSystem.swift`, and 6 responsive SwiftUI views (`OverviewView`, `DevicesView`, `SecurityView`, `WiFiControlsView`, `NeighborsView`, `HistoryView`, `LoginSheet`).
-- `Tests/` — `HomeWiFiTests.swift` (15 isolated unit & POSIX-socket Mock Router / Mock DNS tests).
+- `Tests/` — `HomeWiFiTests.swift` (16 isolated unit & POSIX-socket Mock Router / Mock DNS tests).
 - `scripts/` — `package_dmg.sh` Universal DMG builder.
 - `docs/` — [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) and Showcase screenshots / `demo.gif`.
 

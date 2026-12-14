@@ -54,24 +54,25 @@ enum LocalLANScanner {
         return entries
     }
 
-    static func scanCurrentSubnet(gatewayIP: String?) async -> [DiscoveredLANHost] {
-        let info = currentWiFiInterfaceInfo()
-        async let bonjourTask = BonjourDiscovery.discover(timeoutSeconds: 0.9)
-        if let localIP = info.ip {
-            triggerSubnetARP(localIP: localIP)
-            try? await Task.sleep(nanoseconds: 550_000_000)
+    static func scanCurrentSubnet(gatewayIP: String?, preferredInterface: String? = nil) async -> [DiscoveredLANHost] {
+        let info = currentWiFiInterfaceInfo(preferredInterface: preferredInterface)
+        guard let localIP = info.ip else {
+            return []
         }
+        async let bonjourTask = BonjourDiscovery.discover(timeoutSeconds: 0.9)
+        triggerSubnetARP(localIP: localIP)
+        try? await Task.sleep(nanoseconds: 550_000_000)
 
         let bonjourHits = await bonjourTask
         let arpText = runARP()
         var byMAC: [String: DiscoveredLANHost] = [:]
 
-        if let selfIP = info.ip, let selfMAC = info.mac {
+        if let selfMAC = info.mac {
             let mac = normalizeMAC(selfMAC)
             let localName = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
             byMAC[mac] = DiscoveredLANHost(
                 mac: mac,
-                ipAddress: selfIP,
+                ipAddress: localIP,
                 hostname: localName,
                 isSelfMac: true,
                 isGateway: false
@@ -117,7 +118,7 @@ enum LocalLANScanner {
 
     // MARK: - Interface & Subnet Probing
 
-    private static func currentWiFiInterfaceInfo() -> (interfaceName: String?, ip: String?, mac: String?) {
+    private static func currentWiFiInterfaceInfo(preferredInterface: String? = nil) -> (interfaceName: String?, ip: String?, mac: String?) {
         var ifaddrPtr: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&ifaddrPtr) == 0, let first = ifaddrPtr else {
             return (nil, nil, nil)
@@ -158,7 +159,10 @@ enum LocalLANScanner {
             cur = ptr.pointee.ifa_next
         }
 
-        // Prefer en0 (primary Wi-Fi on MacBooks), else first active non-loopback IPv4 interface
+        // Prefer active default-route interface if known, else en0, else first active IPv4 interface
+        if let preferred = preferredInterface, let ip = ipv4ByIface[preferred] {
+            return (preferred, ip, macByIface[preferred])
+        }
         if let ip = ipv4ByIface["en0"] {
             return ("en0", ip, macByIface["en0"])
         }

@@ -231,6 +231,18 @@ enum NokiaSecurityParser {
                     severity: .good
                 ))
             }
+
+            let isolatedBands = bands.filter { $0.enabled && $0.isolationEnabled }
+            if !isolatedBands.isEmpty {
+                findings.append(SecurityAuditFinding(
+                    id: "wifi-ap-isolation",
+                    category: "Wi-Fi",
+                    title: "AP / Client Isolation Active on \(isolatedBands.map { $0.band.rawValue }.joined(separator: " & "))",
+                    detail: "Client Isolation blocks direct Wi-Fi communication to smart TVs, AirPlay speakers, and printers (useful for guest networks, disruptive for home casting).",
+                    recommendation: "If you cannot connect your Mac to your TV, turn OFF AP / Client Isolation in Wi-Fi Controls.",
+                    severity: .info
+                ))
+            }
         }
 
         // 3. Firewall Audit (firewall.cgi)

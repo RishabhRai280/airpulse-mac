@@ -37,7 +37,7 @@ struct InterfaceByteSnapshot: Sendable {
 }
 
 enum NetworkTelemetryReader {
-    static func readInterfaceBytes(preferredInterface: String = "en0") -> InterfaceByteSnapshot? {
+    static func readInterfaceBytes(preferredInterface: String = "en0", strictMatch: Bool = false) -> InterfaceByteSnapshot? {
         var ifaddrPtr: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&ifaddrPtr) == 0, let first = ifaddrPtr else { return nil }
         defer { freeifaddrs(ifaddrPtr) }
@@ -63,13 +63,13 @@ enum NetworkTelemetryReader {
                 if name == preferredInterface {
                     return snap
                 }
-                if fallback == nil && name.hasPrefix("en") {
+                if !strictMatch && fallback == nil && name.hasPrefix("en") {
                     fallback = snap
                 }
             }
             cur = ptr.pointee.ifa_next
         }
-        return fallback
+        return strictMatch ? nil : fallback
     }
 
     static func computeRate(previous: InterfaceByteSnapshot, current: InterfaceByteSnapshot) -> ThroughputSample? {
